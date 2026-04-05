@@ -3,20 +3,30 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Batwara - AI-powered expense splitting API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: users
+    description: User management
+  - name: groups
+    description: Group management
+  - name: expenses
+    description: Expense management
+  - name: settlements
+    description: Settlement management
+  - name: dashboard
+    description: Dashboard and analytics
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,7 +34,448 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /users/me:
+    get:
+      operationId: getCurrentUser
+      tags: [users]
+      summary: Get current user profile
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          description: Unauthorized
+
+    put:
+      operationId: updateCurrentUser
+      tags: [users]
+      summary: Update current user profile
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserBody"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /groups:
+    get:
+      operationId: listGroups
+      tags: [groups]
+      summary: List groups for current user
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: List of groups
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GroupWithMembers"
+
+    post:
+      operationId: createGroup
+      tags: [groups]
+      summary: Create a new group
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateGroupBody"
+      responses:
+        "201":
+          description: Created group
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupWithMembers"
+
+  /groups/{groupId}:
+    get:
+      operationId: getGroup
+      tags: [groups]
+      summary: Get group details
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Group details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupWithMembers"
+
+    put:
+      operationId: updateGroup
+      tags: [groups]
+      summary: Update group
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateGroupBody"
+      responses:
+        "200":
+          description: Updated group
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupWithMembers"
+
+    delete:
+      operationId: deleteGroup
+      tags: [groups]
+      summary: Delete group
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /groups/{groupId}/members:
+    post:
+      operationId: addGroupMember
+      tags: [groups]
+      summary: Add member to group by email
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddMemberBody"
+      responses:
+        "201":
+          description: Member added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupMember"
+
+  /groups/{groupId}/members/{userId}:
+    delete:
+      operationId: removeGroupMember
+      tags: [groups]
+      summary: Remove member from group
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Member removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /groups/{groupId}/balances:
+    get:
+      operationId: getGroupBalances
+      tags: [groups]
+      summary: Get simplified debt balances for a group
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Simplified debts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DebtBalance"
+
+  /groups/{groupId}/expenses:
+    get:
+      operationId: listGroupExpenses
+      tags: [expenses]
+      summary: List expenses in a group
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of expenses
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ExpenseWithSplits"
+
+    post:
+      operationId: createExpense
+      tags: [expenses]
+      summary: Create an expense in a group
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateExpenseBody"
+      responses:
+        "201":
+          description: Created expense
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpenseWithSplits"
+
+  /expenses/{expenseId}:
+    get:
+      operationId: getExpense
+      tags: [expenses]
+      summary: Get expense details
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: expenseId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Expense details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpenseWithSplits"
+
+    delete:
+      operationId: deleteExpense
+      tags: [expenses]
+      summary: Delete expense
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: expenseId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /settlements:
+    get:
+      operationId: listSettlements
+      tags: [settlements]
+      summary: List settlements for current user
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: List of settlements
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Settlement"
+
+    post:
+      operationId: createSettlement
+      tags: [settlements]
+      summary: Record a settlement (pay off a debt)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSettlementBody"
+      responses:
+        "201":
+          description: Created settlement
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settlement"
+
+  /settlements/{settlementId}/complete:
+    put:
+      operationId: completeSettlement
+      tags: [settlements]
+      summary: Mark settlement as completed
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: settlementId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated settlement
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settlement"
+
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Get dashboard summary for current user
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  /dashboard/activity:
+    get:
+      operationId: getRecentActivity
+      tags: [dashboard]
+      summary: Get recent activity feed
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Recent activity
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityItem"
+
+  /dashboard/spending-by-category:
+    get:
+      operationId: getSpendingByCategory
+      tags: [dashboard]
+      summary: Get spending breakdown by category
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Spending by category
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CategorySpending"
+
+  /upi-link:
+    post:
+      operationId: generateUpiLink
+      tags: [settlements]
+      summary: Generate UPI payment deep link
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpiLinkBody"
+      responses:
+        "200":
+          description: UPI deep link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpiLinkResponse"
+
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+
   schemas:
     HealthStatus:
       type: object
@@ -34,3 +485,395 @@ components:
       required:
         - status
 
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+      required:
+        - success
+
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+        clerkId:
+          type: string
+        email:
+          type: string
+        name:
+          type: string
+          nullable: true
+        imageUrl:
+          type: string
+          nullable: true
+        upiId:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - clerkId
+        - email
+        - createdAt
+
+    UpdateUserBody:
+      type: object
+      properties:
+        name:
+          type: string
+        upiId:
+          type: string
+
+    Group:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        type:
+          type: string
+          enum: [TRIP, HOME, EVENT]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - type
+        - createdAt
+
+    GroupMember:
+      type: object
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        groupId:
+          type: string
+        role:
+          type: string
+          enum: [ADMIN, MEMBER]
+        user:
+          $ref: "#/components/schemas/User"
+      required:
+        - id
+        - userId
+        - groupId
+        - role
+
+    GroupWithMembers:
+      allOf:
+        - $ref: "#/components/schemas/Group"
+        - type: object
+          properties:
+            members:
+              type: array
+              items:
+                $ref: "#/components/schemas/GroupMember"
+            totalExpenses:
+              type: number
+            memberCount:
+              type: integer
+          required:
+            - members
+
+    CreateGroupBody:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        type:
+          type: string
+          enum: [TRIP, HOME, EVENT]
+      required:
+        - name
+        - type
+
+    UpdateGroupBody:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        type:
+          type: string
+          enum: [TRIP, HOME, EVENT]
+
+    AddMemberBody:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+      required:
+        - email
+
+    Split:
+      type: object
+      properties:
+        id:
+          type: string
+        expenseId:
+          type: string
+        userId:
+          type: string
+        amount:
+          type: number
+        type:
+          type: string
+          enum: [EQUAL, EXACT, PERCENT]
+        user:
+          $ref: "#/components/schemas/User"
+      required:
+        - id
+        - expenseId
+        - userId
+        - amount
+        - type
+
+    Expense:
+      type: object
+      properties:
+        id:
+          type: string
+        amount:
+          type: number
+        description:
+          type: string
+        category:
+          type: string
+          nullable: true
+        payerId:
+          type: string
+        groupId:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        payer:
+          $ref: "#/components/schemas/User"
+      required:
+        - id
+        - amount
+        - description
+        - payerId
+        - groupId
+        - createdAt
+
+    ExpenseWithSplits:
+      allOf:
+        - $ref: "#/components/schemas/Expense"
+        - type: object
+          properties:
+            splits:
+              type: array
+              items:
+                $ref: "#/components/schemas/Split"
+          required:
+            - splits
+
+    CreateExpenseBody:
+      type: object
+      properties:
+        amount:
+          type: number
+        description:
+          type: string
+        category:
+          type: string
+        splitType:
+          type: string
+          enum: [EQUAL, EXACT, PERCENT]
+        splits:
+          type: array
+          items:
+            type: object
+            properties:
+              userId:
+                type: string
+              value:
+                type: number
+            required:
+              - userId
+              - value
+      required:
+        - amount
+        - description
+        - splitType
+        - splits
+
+    Settlement:
+      type: object
+      properties:
+        id:
+          type: string
+        payerId:
+          type: string
+        payeeId:
+          type: string
+        amount:
+          type: number
+        status:
+          type: string
+          enum: [PENDING, COMPLETED]
+        createdAt:
+          type: string
+          format: date-time
+        payer:
+          $ref: "#/components/schemas/User"
+        payee:
+          $ref: "#/components/schemas/User"
+      required:
+        - id
+        - payerId
+        - payeeId
+        - amount
+        - status
+        - createdAt
+
+    CreateSettlementBody:
+      type: object
+      properties:
+        payeeId:
+          type: string
+        amount:
+          type: number
+        groupId:
+          type: string
+      required:
+        - payeeId
+        - amount
+
+    DebtBalance:
+      type: object
+      properties:
+        fromUserId:
+          type: string
+        toUserId:
+          type: string
+        amount:
+          type: number
+        fromUser:
+          $ref: "#/components/schemas/User"
+        toUser:
+          $ref: "#/components/schemas/User"
+      required:
+        - fromUserId
+        - toUserId
+        - amount
+
+    DashboardSummary:
+      type: object
+      properties:
+        totalOwed:
+          type: number
+        totalOwing:
+          type: number
+        netBalance:
+          type: number
+        groupCount:
+          type: integer
+        pendingSettlements:
+          type: integer
+        totalExpensesThisMonth:
+          type: number
+        topDebtor:
+          $ref: "#/components/schemas/User"
+          nullable: true
+      required:
+        - totalOwed
+        - totalOwing
+        - netBalance
+        - groupCount
+        - pendingSettlements
+        - totalExpensesThisMonth
+
+    ActivityItem:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [EXPENSE_CREATED, SETTLEMENT_CREATED, SETTLEMENT_COMPLETED, MEMBER_ADDED]
+        description:
+          type: string
+        amount:
+          type: number
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        groupId:
+          type: string
+          nullable: true
+        groupName:
+          type: string
+          nullable: true
+        actorName:
+          type: string
+          nullable: true
+      required:
+        - id
+        - type
+        - description
+        - createdAt
+
+    CategorySpending:
+      type: object
+      properties:
+        category:
+          type: string
+        total:
+          type: number
+        percentage:
+          type: number
+        count:
+          type: integer
+      required:
+        - category
+        - total
+        - percentage
+        - count
+
+    UpiLinkBody:
+      type: object
+      properties:
+        upiId:
+          type: string
+        name:
+          type: string
+        amount:
+          type: number
+      required:
+        - upiId
+        - name
+        - amount
+
+    UpiLinkResponse:
+      type: object
+      properties:
+        link:
+          type: string
+        upiId:
+          type: string
+        amount:
+          type: number
+      required:
+        - link
+        - upiId
+        - amount
